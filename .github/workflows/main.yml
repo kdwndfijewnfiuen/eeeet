@@ -1,0 +1,51 @@
+name: Build AppGuardBypass dylib
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show files
+        run: |
+          ls -la
+          test -f AppGuardBypass.m
+          test -f fishhook.c
+          test -f fishhook.h
+
+      - name: Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Build arm64 dylib
+        run: |
+          set -e
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=13.0 \
+            -fobjc-arc -O2 -dynamiclib \
+            -framework Foundation \
+            -install_name /Library/MobileSubstrate/DynamicLibraries/AppGuardBypass.dylib \
+            -o AppGuardBypass.dylib \
+            AppGuardBypass.m fishhook.c
+          ls -la AppGuardBypass.dylib
+          file AppGuardBypass.dylib
+
+      - name: Pack
+        run: |
+          zip AppGuardBypass-build.zip AppGuardBypass.dylib AppGuardBypass.plist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AppGuardBypass-dylib
+          path: |
+            AppGuardBypass.dylib
+            AppGuardBypass.plist
+            AppGuardBypass-build.zip
